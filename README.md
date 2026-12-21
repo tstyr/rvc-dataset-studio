@@ -10,7 +10,8 @@ Use audio you have permission to download and process.
 ## Start on Windows
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and
-[FFmpeg](https://ffmpeg.org/download.html). Extract the release ZIP, then run:
+[FFmpeg](https://ffmpeg.org/download.html). Extract the release ZIP and run
+the setup script from its folder.
 
 ```powershell
 .\scripts\setup-windows.ps1 -Backend DirectML -Speaker

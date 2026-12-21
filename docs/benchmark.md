@@ -1,6 +1,6 @@
 # Windows verification and benchmark
 
-Host: Windows 11 Pro build 26300, Radeon RX 7600, display driver
+Tested on Windows 11 Pro build 26300, Radeon RX 7600, display driver
 32.0.32031.5009, CPython 3.12.13. A 21.015-second two-channel WAV was generated
 from Windows speech synthesis of original text and added 196 Hz / 293.7 Hz
 tones. All separation runs used FP32 and a batch of one. Measurements are
@@ -17,16 +17,22 @@ writing the stems. RTF is elapsed seconds divided by the audio duration.
 The recordings are diagnostic inputs. No SNR or separation-quality benchmark
 was established using a labeled music corpus. A later DirectML run returned
 a localized provider error and used CPU fallback. Another source in the same job
-ran on DirectML. Runtime timings vary
-with warm-up, other workloads and available memory.
+ran on DirectML. Runtime timings vary with warm-up, other workloads and
+available memory. A separate three-second ROCm test hit an allocator error
+with the six-second segment setting. The worker retried with a three-second
+segment and completed on the RX 7600, reporting 1,376,188,416 bytes of peak
+PyTorch allocation on the successful attempt.
 
 Other checks on this host included two real NASA speech recordings acquired
 with one batch of yt-dlp URLs, one duplicated URL in that batch, a Japanese/space
 project path, playback decoding of 4,096 vocal samples via Qt Multimedia,
 speaker reference similarity, a pyannote overlap candidate, a DirectML pause
-and cancellation after the first inference chunk, four mono 40 kHz exports
-of 3.24–7.14 seconds and
-a successful four-file `rvc-rocm-windows` preprocessing run.
+and cancellation after the first inference chunk, and successful resume from
+the previous conversion checkpoint. The published `rvc-rocm-windows`
+`v0.1.0-alpha.1` preprocessor accepted all four mono 40 kHz WAVs
+of 3.24–7.14 seconds, using `Skip` cutting and `none` normalization.
+The portable CPU build installed its own Python and opened the project after
+the entire folder was moved to a different Japanese/space path.
 
 - [NASA Apollo 11 source and licensing](https://commons.wikimedia.org/wiki/File:Neil_Armstrong_small_step.wav)
 - [NASA Apollo 13 source and licensing](https://commons.wikimedia.org/wiki/File:Apollo13-wehaveaproblem_edit_1.ogg)
