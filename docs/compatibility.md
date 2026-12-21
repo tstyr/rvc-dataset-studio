@@ -8,7 +8,7 @@
 | CPU / ONNX Runtime | Quantized BS-RoFormer | Experimental. This host exhausted available memory in a test of the fixed-shape model. Use the Torch preset on a verified runtime. |
 | CUDA | MDX and BS-RoFormer | Implemented. RTX inference, driver combinations and CUDA DLL loading are unverified on hardware. |
 | DirectML / ONNX Runtime 1.24.4 | Kim Vocal 2 MDX | Passed on a GTX 1070 8 GB (Pascal, driver 581.57, Windows Server 2025 build 26100): 112 DML nodes, valid stems, 21 s of audio in 1.9 s and 60 s in 3.9 s. See [GTX 1070 validation](gtx1070-validation.md). |
-| CUDA Legacy | BS-RoFormer FP32 | Torch 2.7.1+cu118 with `sm_61` kernels, GPU FFT and the real worker path passed on the GTX 1070 using a random-weight network of the production architecture. **No real checkpoint has run yet** because the original checkpoint's terms are unconfirmed. See [GTX 1070 validation](gtx1070-validation.md). |
+| CUDA Legacy | BS-RoFormer FP32 | Torch 2.7.1+cu118 with `sm_61` kernels, GPU FFT and the real worker path passed on the GTX 1070 and passed again with the real viperx checkpoint on a GTX 1070 (21 s of audio in 20.6 s, 60 s in 38.0 s, peak Torch allocation 1.4 GB). The upstream checkpoint terms remain unconfirmed; use was approved by the project owner. See [GTX 1070 validation](gtx1070-validation.md). |
 
 The compatibility result applies to the listed combination of model, hardware,
 runtime and driver. Headless Linux CI runs engine and desktop smoke tests as well.

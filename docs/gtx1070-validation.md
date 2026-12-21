@@ -14,7 +14,7 @@ paths, GPU UUIDs and personal audio are intentionally not part of this record.
 | CPU RAM | about 48 GiB total |
 | Python | uv-managed CPython 3.12.16, one isolated environment per backend |
 | Other GPU load | The desktop compositor and other desktop applications held about 1.1 GiB of VRAM throughout, so VRAM figures below are `nvidia-smi` deltas from that baseline |
-| Models | Kim Vocal 2, SHA-256 `ce74ef3b6a6024ce44211a07be9cf8bc6d87728cc852a68ab34eb8e58cde9c8b` (verified by the downloader). Random-weight checkpoint: generated locally, SHA-256 not part of any release |
+| Models | Kim Vocal 2, SHA-256 `ce74ef3b6a6024ce44211a07be9cf8bc6d87728cc852a68ab34eb8e58cde9c8b` (verified by the downloader). BS-RoFormer viperx checkpoint `bs_roformer.ckpt` (pinned Hugging Face revision), SHA-256 `5b84f37e8d444c8cb30c79d77f613a41c05868ff9c9ac6c7049c00aefae115aa` (verified by the downloader and re-computed after download). A locally generated random-weight checkpoint was also used for the architecture check |
 | Run settings | FP32 for both families, `--no-cpu-fallback` for every GPU run, `attempt_failures` empty for the explicit-backend runs |
 | FFmpeg | 9.1 essentials build, unpacked into a private folder; PATH not changed |
 
@@ -26,10 +26,10 @@ paths, GPU UUIDs and personal audio are intentionally not part of this record.
 | CUDA Legacy environment | PASS | Clean `setup-windows.ps1 -Backend CUDA-Legacy -Speaker` run. `torch 2.7.1+cu118`, `arch_list` contains `sm_61`, GPU FFT round trip passed |
 | DirectML environment | PASS | `setup-windows.ps1 -Backend DirectML -SkipStudio`. ONNX Runtime 1.24.4 lists `DmlExecutionProvider` |
 | MDX, real model | PASS | Kim Vocal 2 on DirectML, 112 nodes on `DmlExecutionProvider`, GTX 1070 chosen, valid 44.1 kHz stereo stems |
-| BS-RoFormer Torch, real checkpoint | **BLOCKED** | The terms of the original viperx checkpoint are not confirmed (see below). No real checkpoint was downloaded or run |
-| BS-RoFormer Torch, architecture only | PASS (partial) | Random-weight network of the production architecture through the real `TorchRoFormer` and worker path on `cuda-legacy`, FP32. Proves kernels, attention, memory and dispatch, not separation quality |
+| BS-RoFormer Torch, real checkpoint | PASS | After the owner approved its use in chat, `bs-roformer-torch` ran on the GTX 1070 with `--backend cuda-legacy --no-cpu-fallback`, FP32, batch 1, 6.0 s segments, Torch 2.7.1+cu118, on 3 s, 21 s and 60 s fixtures. Stems are valid (44.1 kHz stereo, finite, correct length). Separation quality was not evaluated |
+| BS-RoFormer Torch, architecture only | PASS | Random-weight network of the production architecture through the real `TorchRoFormer` and worker path on `cuda-legacy`, FP32. Proves kernels, attention, memory and dispatch, not separation quality |
 | Automatic selection | PARTIAL | `--backend auto --no-cpu-fallback` chose DirectML for MDX and `cuda-legacy` for BS-Torch and skipped the missing runtimes, recording the reason. The order is still fixed (rocm, cuda, cuda-legacy), with no use of probe results or free VRAM. The CPU is no longer reachable with fallback disabled (unit tested) |
-| End to end | PARTIAL | 60 s mixed fixture to 9 analysed clips, 6 exported as 40 kHz mono PCM with `metadata.json` and `quality.csv`. The optional ZIP wrapper: NOT RUN. A project path containing Japanese text and a space was created and processed (architecture-test run only) |
+| End to end | PARTIAL | 60 s mixed fixture to 9 analysed clips, 6 exported as 40 kHz mono PCM with `metadata.json` and `quality.csv`. The optional ZIP wrapper: NOT RUN. A project path containing Japanese text and a space was created and processed (project creation and run, both models) |
 | Installed layout | PASS | Studio, `directml` and `cuda-legacy` environments reinstalled from this branch, `PYTHONPATH` empty: MDX on DirectML and the random-weight BS run both completed. The DirectML worker also completed with `rvcstudio` uninstalled from its own environment, using the Studio copy as the last-resort import path |
 | Desktop GUI on the GTX host | NOT RUN | Only the headless Qt tests ran |
 | RVC preprocessor on the export | NOT RUN | The RVC reader was not installed on this machine |
@@ -65,7 +65,39 @@ finite, from a project and export path containing spaces. The nine `quality.csv`
 the six exported files agree (`exported` and `export_file` columns). The JSON/CSV
 contents were otherwise not audited, and the optional ZIP wrapper was not exercised.
 
-## Measurements: BS-RoFormer architecture on CUDA Legacy
+## Measurements: BS-RoFormer viperx on CUDA Legacy (real checkpoint)
+
+Same method as above: fresh project per run, `--no-cpu-fallback`, FP32 `PyTorch cuda-legacy FP32`,
+`flash_attn=True` (math and memory-efficient kernels on this GPU), batch 1, 6.0 s segments,
+`retry_scale` 1 (no VRAM-reduction retry was needed). Elapsed time is the worker's
+separation time and includes model load and CUDA initialisation. The Torch peak allocation
+was 1,442,964,480 bytes in the runs where it was read back.
+
+| Audio | Run | Separation (s) | RTF | Peak VRAM delta (MiB) | Peak util | Max temp |
+|---|---|---|---|---|---|---|
+| 3 s | 1 (cold, first model download) | 13.33 | 4.44 | 2,116 | 99 % | 39 °C |
+| 21 s | 1 / 2 / 3 | 20.58 / 20.59 / 20.48 | 0.980 / 0.980 / 0.975 | 2,117 / 2,118 / 2,118 | 99 % | 47 / 52 / 57 °C |
+| 60 s | 1 / 2 / 3 | 37.94 / 38.02 / 38.18 | 0.632 / 0.634 / 0.636 | 2,118 / 2,118 / 2,118 | 99 % | 67 / 76 / 83 °C |
+
+Medians: 20.58 s (21 s audio) and 38.02 s (60 s audio). The temperature climbed to 83 °C
+over three consecutive 60 s runs in a case that was otherwise idle (fan speed was not
+recorded). The RX 7600 on TheRock took 63.97 s for 21 s of audio in the earlier record (see
+[benchmark](benchmark.md)); the audio differs, so this is not a comparison of quality.
+
+Stem checks (21 s and 60 s, run 1): 44.1 kHz stereo, finite, exact input length, residual
+`mix - vocals - instrumental` of 0.0. A diagnostic scale-invariant SDR against the generated
+speech and accompaniment stems of the *synthetic* fixture was 27.3 / 31.1 dB (vocals /
+instrumental, 21 s) and 27.4 / 30.7 dB (60 s). For Kim Vocal 2 on the same 21 s fixture it
+was 12.1 / 16.1 dB. These numbers describe how well the models separate this simple
+synthetic mix and say nothing about real music or speech, so no quality ranking is claimed.
+
+The 40 kHz export of the 60 s project produced the same shape as the MDX run: nine
+analysed clips, six exported mono PCM_16 WAVs (4.92 to 5.76 s), all finite.
+
+### Architecture-only check (random weights)
+
+Before the checkpoint was approved, the production architecture was run with random weights
+to prove kernels, attention and dispatch.
 
 Random weights (seed 1070), same configuration as `roformer.py`, FP32, `flash_attn=True`.
 
@@ -83,13 +115,15 @@ quality, and `torch.backends.cuda.sdp_kernel` emits a deprecation warning in Tor
 
 ## Model terms
 
+
 * Kim Vocal 2: the author's public statement that the weights may be used in any way,
   including commercially, is in the linked GitHub issue (checked 2026-12-22). It is an
   informal grant in an issue comment, not a licence file. The run used it as recorded in
   `THIRD_PARTY_NOTICES.md`.
-* BS-RoFormer viperx checkpoint: the Hugging Face card tags MIT but says nothing about
-  the original author's terms. No checkpoint was downloaded or run with
-  `--accept-model-terms`. The owner must decide this item.
+* BS-RoFormer viperx checkpoint: the owner approved running it for this validation in chat
+  (2026-12-22). That is a decision about this use, not a finding about the weights' licence:
+  the Hugging Face card tags MIT but says nothing about the original author's terms, and
+  that gap is still open. `--accept-model-terms` was passed only after that approval.
 
 ## Defects found and fixed
 
@@ -144,13 +178,16 @@ $cli = '.\runtimes\studio\Scripts\rvc-dataset.exe'
 & $cli add .\scratch\mdx .\scratch\fixtures\fixture-21s-mix.wav
 & $cli run .\scratch\mdx --model kim-vocal-2 --backend directml --no-cpu-fallback --mode speech --accept-model-terms
 & $cli export .\scratch\mdx .\scratch\export-mdx --rate 40000
+# BS-RoFormer on the GTX 1070 (confirm the checkpoint terms first)
+& $cli init .\scratch\bs
+& $cli add .\scratch\bs .\scratch\fixtures\fixture-21s-mix.wav
+& $cli run .\scratch\bs --model bs-roformer-torch --backend cuda-legacy --no-cpu-fallback --mode speech --accept-model-terms
 ```
 
 ## Next steps for the owner
 
-1. Decide whether the viperx BS-RoFormer checkpoint may be used. If so run
-   `--model bs-roformer-torch --backend cuda-legacy --no-cpu-fallback` on the 3 s, 21 s and
-   60 s fixtures and add the rows here.
-2. Open the desktop on the GTX 1070 and play, review and export a result.
-3. Re-run the RVC preprocessor on the 40 kHz export.
+1. Open the desktop on the GTX 1070 and play, review and export a result.
+2. Re-run the RVC preprocessor on a 40 kHz export (not installed on this machine).
+3. Settle the licence of the viperx checkpoint upstream if it will be redistributed or used
+   beyond this validation.
 4. RTX and AMD regression on hardware remain open.

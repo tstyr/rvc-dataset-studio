@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- Verify Kim Vocal 2 on a GTX 1070 through DirectML and the CUDA Legacy Torch runtime with a
-  random-weight network of the production architecture ([record](docs/gtx1070-validation.md)).
+- Verify Kim Vocal 2 on a GTX 1070 through DirectML and BS-RoFormer FP32 on the CUDA Legacy Torch
+  runtime ([record](docs/gtx1070-validation.md)).
 - Fix installed layouts where the Studio environment shadowed a worker's ONNX Runtime
   (`DmlExecutionProvider unavailable`).
 - Make `--backend auto --no-cpu-fallback` honour the no-CPU guarantee.
