@@ -23,6 +23,27 @@ OOM_TERMS = (
 )
 
 
+_INSTALLED_WORKER = (
+    "import runpy, sys; sys.path.append(sys.argv.pop(1)); "
+    "runpy.run_module('rvcstudio.worker', run_name='__main__', alter_sys=True)"
+)
+
+
+def worker_command(python: str, backend: str, args: list[str]) -> tuple[list[str], str | None]:
+    """Return the worker command and the PYTHONPATH entry it needs.
+
+    From a source tree, the directory holding only ``rvcstudio`` goes first on PYTHONPATH.
+    When Studio is installed, that directory is the Studio environment's site-packages. Putting
+    it first would shadow the worker's own onnxruntime-directml or torch with Studio's CPU
+    builds, so it is appended to ``sys.path`` instead. The worker's own packages win and Studio's
+    copy of ``rvcstudio`` remains available to interpreters that do not have it installed.
+    """
+    package_parent = Path(__file__).resolve().parent.parent
+    if package_parent.name.lower() == "site-packages":
+        return [python, "-c", _INSTALLED_WORKER, str(package_parent), backend, *args], None
+    return [python, "-m", "rvcstudio.worker", backend, *args], str(package_parent)
+
+
 def runtime_call(backend: str, args: list[str], control: Control) -> dict:
     result = {}
 
@@ -34,12 +55,16 @@ def runtime_call(backend: str, args: list[str], control: Control) -> dict:
             if "progress" in event:
                 control.report(event.get("stage", backend), event["progress"])
 
-    src = str(Path(__file__).resolve().parent.parent)
     setting = f"RVCSTUDIO_{backend.upper().replace('-', '_')}_PACKAGES"
     overlay = os.environ.get(setting)
-    paths = os.pathsep.join((src, overlay)) if overlay else src
-    env = {**os.environ, "PYTHONPATH": paths, "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1"}
-    run_process([python_for(backend), "-m", "rvcstudio.worker", backend, *args], control, on_line, env=env)
+    env = {**os.environ, "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+    command, source = worker_command(python_for(backend), backend, args)
+    paths = [item for item in (source, overlay) if item]
+    if paths:
+        env["PYTHONPATH"] = os.pathsep.join(paths)
+    else:
+        env.pop("PYTHONPATH", None)
+    run_process(command, control, on_line, env=env)
     if not result:
         raise RuntimeError(f"The {backend} worker returned no result")
     return result
@@ -61,9 +86,17 @@ def separate(
         "bs-onnx": ("cpu",),
         "bs-torch": ("rocm", "cuda", "cuda-legacy", "cpu"),
     }[model.family]
-    choices = compatible if requested == "auto" else (requested,)
-    if requested != "auto" and requested != "cpu" and fallback:
-        choices += ("cpu",)
+    if requested == "auto":
+        # The no-CPU-fallback option must also hold when the backend is chosen automatically.
+        choices = tuple(backend for backend in compatible if fallback or backend != "cpu")
+        if not choices:
+            raise RuntimeError(
+                f"No GPU backend is available for {model.family} models and CPU fallback is disabled"
+            )
+    else:
+        choices = (requested,)
+        if requested != "cpu" and fallback:
+            choices += ("cpu",)
     errors = []
     with tempfile.TemporaryDirectory(prefix=".inference-", dir=vocals.parent) as sandbox:
         pause_file = Path(sandbox) / "paused"
