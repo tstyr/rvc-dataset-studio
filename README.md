@@ -30,8 +30,9 @@ speaker models and the portable folder builder.
 ## Verified environments
 
 The Radeon RX 7600 ran both Kim Vocal 2 on DirectML and BS-RoFormer FP32 on
-TheRock. The CPU MDX path also ran on the Windows test host. RTX and GTX 1070
-hardware runs are pending. See the [compatibility matrix](docs/compatibility.md)
+TheRock. The CPU MDX path also ran on the Windows test host. A GTX 1070 ran Kim Vocal 2 on DirectML
+and BS-RoFormer FP32 on the CUDA Legacy Torch worker ([record](docs/gtx1070-validation.md)).
+RTX hardware runs are pending. See the [compatibility matrix](docs/compatibility.md)
 and [measured results](docs/benchmark.md).
 
 [日本語](README.ja.md) · [Architecture](docs/architecture.md) ·

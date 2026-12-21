@@ -21,7 +21,8 @@ AMD Radeon RX 7600ではDirectMLとKim Vocal 2の組み合わせから試せま�
    分割済みのクリップを使う場合は切断を `Skip`、正規化を `none` に設定します。
 
 AMD Radeon RX 7600では、DirectML／MDXとTheRock／BS-RoFormerの実モデル推論を確認済みです。
-GTX 1070・RTXは実機未検証です。詳しい条件は[互換性](docs/compatibility.md)と
+GTX 1070では、DirectML／MDX（Kim Vocal 2）とCUDA Legacy／BS-RoFormer FP32の実モデル推論を確認済みです
+（[GTX 1070検証記録](docs/gtx1070-validation.md)）。RTXは実機未検証です。詳しい条件は[互換性](docs/compatibility.md)と
 [実測記録](docs/benchmark.md)を参照してください。
 
 [English](README.md) · [設計](docs/architecture.md) · [調査](docs/research.md) · [進捗](docs/roadmap.md)

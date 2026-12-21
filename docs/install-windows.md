@@ -14,6 +14,8 @@ model, with approximately 640 MB for the Torch BS-RoFormer model alone.
 ```
 
 The setup uses Python 3.12. Take the default DirectML MDX path for the RX 7600.
+For a GTX 1070 (Pascal), add `-Backend CUDA-Legacy` for the cu118 Torch worker and keep DirectML
+for MDX; the tested steps are in [GTX 1070 validation](gtx1070-validation.md).
 Use `-Backend CPU` to install the desktop and CPU inference from the same setup.
 For a GPU worker added after the desktop, use `-SkipStudio` to keep the app
 environment. Models are acquired after the user chooses them. The files are

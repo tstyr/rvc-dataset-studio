@@ -1,3 +1,4 @@
+import os
 import sys
 
 import numpy as np
@@ -66,6 +67,75 @@ def test_mdx_falls_back_when_gpu_worker_fails(monkeypatch, tmp_path):
     result = separate(FAST, path, path, path, path, "directml", Control())
     assert calls == ["directml", "cpu"]
     assert result["backend"] == "cpu"
+
+
+def test_auto_backend_never_uses_cpu_when_fallback_is_disabled(monkeypatch, tmp_path):
+    calls = []
+
+    def worker(backend, _args, _control):
+        calls.append(backend)
+        raise RuntimeError(f"{backend} unavailable")
+
+    monkeypatch.setattr("rvcstudio.separation.runtime_call", worker)
+    path = tmp_path / "data.wav"
+    with pytest.raises(RuntimeError, match="Separation failed"):
+        separate(FAST, path, path, path, path, "auto", Control(), fallback=False)
+    assert calls == ["directml", "cuda"]
+    calls.clear()
+    with pytest.raises(RuntimeError, match="Separation failed"):
+        separate(FAST, path, path, path, path, "auto", Control(), fallback=True)
+    assert calls == ["directml", "cuda", "cpu"]
+
+
+def test_installed_worker_keeps_its_own_packages_first(monkeypatch, tmp_path):
+    from pathlib import Path
+
+    import rvcstudio.separation as separation
+
+    monkeypatch.setattr(
+        separation, "__file__", str(tmp_path / "studio" / "site-packages" / "rvcstudio" / "separation.py")
+    )
+    command, source = separation.worker_command("python", "directml", ["a", "b"])
+    assert source is None
+    assert command[:2] == ["python", "-c"] and command[3:] == [
+        str((tmp_path / "studio" / "site-packages").resolve()),
+        "directml",
+        "a",
+        "b",
+    ]
+    monkeypatch.setattr(separation, "__file__", str(tmp_path / "src" / "rvcstudio" / "separation.py"))
+    command, source = separation.worker_command("python", "directml", ["a"])
+    assert command == ["python", "-m", "rvcstudio.worker", "directml", "a"]
+    assert Path(source) == (tmp_path / "src").resolve()
+
+
+def test_installed_bootstrap_finds_rvcstudio_only_as_a_last_resort(tmp_path):
+    import subprocess
+
+    from rvcstudio.separation import _INSTALLED_WORKER
+
+    studio = tmp_path / "studio-site-packages"
+    (studio / "rvcstudio").mkdir(parents=True)
+    (studio / "rvcstudio" / "__init__.py").write_text("")
+    (studio / "rvcstudio" / "worker.py").write_text(
+        "import sys\nif __name__ == '__main__':\n    print('ARGS', sys.argv[1:], 'LAST', sys.path[-1])\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-S", "-c", _INSTALLED_WORKER, str(studio), "directml", "x"],
+        capture_output=True,
+        text=True,
+        check=True,
+        env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"},
+    )
+    assert f"ARGS ['directml', 'x'] LAST {studio}" in result.stdout
+
+
+def test_auto_backend_requires_a_gpu_family_when_cpu_is_forbidden(tmp_path):
+    from rvcstudio.models import QUALITY_ONNX
+
+    path = tmp_path / "data.wav"
+    with pytest.raises(RuntimeError, match="CPU fallback is disabled"):
+        separate(QUALITY_ONNX, path, path, path, path, "auto", Control(), fallback=False)
 
 
 def test_bad_model_hash_keeps_previous_cache(monkeypatch, tmp_path):
