@@ -4,7 +4,6 @@ import hashlib
 import os
 import re
 import shutil
-import sys
 from math import gcd
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -13,7 +12,7 @@ import numpy as np
 import soundfile as sf
 from scipy.signal import resample_poly
 
-from rvcstudio.control import Control, pending, run_process
+from rvcstudio.control import Control, pending, python_console, run_process
 
 ANALYSIS_RATE = 44_100
 
@@ -126,7 +125,7 @@ def download(url: str, folder: Path, control: Control) -> Path:
 
     run_process(
         [
-            sys.executable,
+            python_console(),
             "-m",
             "yt_dlp",
             "--ignore-config",

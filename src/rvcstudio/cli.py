@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from rvcstudio.analysis import SliceSettings, voice_mask
-from rvcstudio.control import Cancelled, Control, run_process
+from rvcstudio.control import Cancelled, Control, python_console, run_process
 from rvcstudio.export import RATES, export
 from rvcstudio.gpu import BACKENDS, dxgi_adapters
 from rvcstudio.media import read_audio, tool
@@ -26,7 +26,7 @@ def diagnose(kind: str, control: Control, path: Path | None = None):
     if kind == "ffmpeg":
         return run_process([tool("ffmpeg"), "-version"], control)
     if kind == "yt-dlp":
-        return run_process([sys.executable, "-m", "yt_dlp", "--version"], control)
+        return run_process([python_console(), "-m", "yt_dlp", "--version"], control)
     if kind == "vad" and path:
         flags = voice_mask(*read_audio(path), control)
         return {"frames": len(flags), "speech_frames": int(flags.sum()), "frame_ms": 30}
@@ -74,6 +74,7 @@ def parser():
         job.add_argument("--normalize-db", type=float)
         job.add_argument("--speaker-model", type=Path)
         job.add_argument("--speaker-reference", type=Path)
+        job.add_argument("--speaker-segmentation", type=Path)
         job.add_argument("--speaker-threshold", type=float, default=0.60)
 
     review = actions.add_parser("decide")
@@ -175,6 +176,9 @@ def _dispatch(args, control: Control):
             speaker_model=str(args.speaker_model.resolve()) if args.speaker_model else None,
             speaker_reference=str(args.speaker_reference.resolve()) if args.speaker_reference else None,
             speaker_threshold=args.speaker_threshold,
+            speaker_segmentation=str(args.speaker_segmentation.resolve())
+            if args.speaker_segmentation
+            else None,
         )
         until = args.until or "speakers"
     state = process(project, options, control, cache=cache, until=until)

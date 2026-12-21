@@ -75,7 +75,13 @@ def separate(
                 if backend not in compatible:
                     errors.append(f"{backend}: incompatible with {model.family}")
                     continue
-                scales = (1, 2, 4) if model.family == "bs-torch" else (1,)
+                scales = (
+                    (1, 2, 4)
+                    if model.family == "bs-torch"
+                    else (1, 2)
+                    if model.family == "mdx" and backend != "cpu"
+                    else (1,)
+                )
                 for scale in scales:
                     control.report(f"separation · {backend}", None)
                     try:
@@ -95,7 +101,11 @@ def separate(
                         return {**result, "attempt_failures": errors}
                     except (OSError, RuntimeError) as exc:
                         errors.append(f"{backend} x{scale}: {str(exc)[-3500:]}")
-                        if not any(term in str(exc).lower() for term in OOM_TERMS):
+                        failure = str(exc).lower()
+                        retry = any(term in failure for term in OOM_TERMS) or (
+                            backend == "rocm" and "no kernel image is available" in failure
+                        )
+                        if not retry:
                             break
         finally:
             control.pause_file = None

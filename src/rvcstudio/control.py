@@ -4,6 +4,7 @@ import os
 import queue
 import signal
 import subprocess
+import sys
 import threading
 import time
 import uuid
@@ -12,6 +13,13 @@ from contextlib import contextmanager
 from pathlib import Path
 
 Progress = Callable[[str, float | None], None]
+
+
+def python_console() -> str:
+    executable = Path(sys.executable)
+    if executable.name.lower() == "pythonw.exe":
+        executable = executable.with_name("python.exe")
+    return str(executable)
 
 
 class Cancelled(Exception):

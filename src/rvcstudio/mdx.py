@@ -1,6 +1,7 @@
 """MDX and BS-RoFormer ONNX spectral adapters."""
 
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -79,6 +80,8 @@ class SpectralInference:
 
             from rvcstudio.control import Control, run_process
 
+            ort.preload_dlls()
+
             try:
                 listing = run_process(
                     [
@@ -107,13 +110,13 @@ class SpectralInference:
             packed = np.stack((spec[0].real, spec[0].imag, spec[1].real, spec[1].imag))
             batch = packed.transpose(0, 2, 1)[None, :, : self.model.bins].copy()
             batch[:, :, :3] = 0
-            raw = self.session.run(None, {self.input.name: batch})[0][0].transpose(0, 2, 1)
+            raw = self.run_onnx(batch)[0][0].transpose(0, 2, 1)
             result = np.zeros_like(spec)
             result[:, :, : self.model.bins] = raw[::2] + 1j * raw[1::2]
         else:
             batch = np.stack((spec.real, spec.imag), axis=-1).transpose(1, 2, 0, 3)
             batch = np.ascontiguousarray(batch.reshape(1, spec.shape[1], -1))
-            raw = self.session.run(None, {self.input.name: batch})[0]
+            raw = self.run_onnx(batch)[0]
             result = self.unpack_bs(raw, spec) * spec
         if not self.profiled and self.provider != "CPUExecutionProvider":
             self.profiled = True
@@ -127,6 +130,19 @@ class SpectralInference:
         if self.provider == "CPUExecutionProvider":
             self.provider_nodes = None
         return self.transform.synthesize(result, len(segment)) * self.model.gain
+
+    def run_onnx(self, batch):
+        try:
+            return self.session.run(None, {self.input.name: batch})
+        except UnicodeDecodeError as exc:
+            encoding = "mbcs" if sys.platform == "win32" else "utf-8"
+            details = exc.object.decode(encoding, errors="replace")
+            raise RuntimeError(details) from exc
+
+    def close_profile(self):
+        if not self.profiled and self.provider != "CPUExecutionProvider":
+            self.session.end_profiling()
+            self.profiled = True
 
     @staticmethod
     def unpack_bs(raw: np.ndarray, spectrum: np.ndarray) -> np.ndarray:

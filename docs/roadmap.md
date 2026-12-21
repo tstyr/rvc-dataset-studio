@@ -2,13 +2,24 @@
 
 | Phase | Status | Scope |
 |---|---|---|
-| 0 | Foundation | Research, CI, repository, project layout and runtime strategy |
-| 1 | Pending | FFmpeg, separation, slicing, WAV, GPU and training-reader validation |
-| 2 | Pending | Acquisition, cleanup, quality, resumable jobs |
-| 3 | Pending | Desktop workflow, plots, playback |
-| 4 | Pending | Speaker review, duplicates, pitch, model comparison |
-| 5 | Pending | Isolated CUDA and Pascal environments and hardware validation |
-| 6 | Pending | Installation, portable source and release procedure |
+| 0 | Done | Source and license review, public repository, Windows and Linux CI |
+| 1 | Verified on RX 7600 | FFmpeg, MDX on DirectML, BS-RoFormer on TheRock, slicing and RVC preprocessing of exported 40 kHz WAVs |
+| 2 | Implemented and tested | yt-dlp batch acquisition, original preservation, cleanup, quality and checkpoint resume |
+| 3 | Implemented and tested | Eleven desktop pages, two themes, Japanese and English controls, Qt playback and plots |
+| 4 | Implemented | Speaker embedding, reference similarity and optional pyannote overlap, duplicates, pitch and model audition. Accuracy on representative multilingual and singing data is pending. |
+| 5 | Runtime setup implemented | RTX and GTX 1070 hardware validation is pending. [Test procedure](compatibility.md) |
+| 6 | Alpha distribution | Windows setup and portable builder. Fresh portable CPython and dependencies were installed and the app opened after moving the folder to a Japanese/space path. Validate brand-new workstation setup and broader driver combinations. |
 
-Keep local verification evidence and outstanding checks in this file and
-[compatibility.md](compatibility.md).
+## Follow-up validation
+
+- Measure separation quality on a licensed music set with reference stems and
+  calibrate the estimated quality thresholds. Expand tests for multilingual
+  speakers and singing.
+- Verify NVIDIA runtime installation and real inference on RTX and GTX 1070.
+  Verify the ROCm wheel setup on another clean Windows 11 host.
+- Exercise physical VRAM exhaustion on additional devices. Current CI covers
+  retry and fallback control flow with simulated failures.
+- Investigate streaming input for very long recordings and independent quality
+  validation of the experimental quantized BS-RoFormer ONNX graph.
+
+See [compatibility](compatibility.md) and [benchmark evidence](benchmark.md).

@@ -12,6 +12,8 @@ dist/
 /projects/
 /models/
 /artifacts/
+/runtimes/
+/portable/
 *.wav
 *.flac
 *.mp3

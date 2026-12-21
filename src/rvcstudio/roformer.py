@@ -56,10 +56,19 @@ class TorchRoFormer:
         self.network = network.eval().to(device=self.device, dtype=torch.float32)
 
     def predict(self, segment: np.ndarray) -> np.ndarray:
+        return self.predict_many(segment[None])[0]
+
+    @property
+    def peak_allocated_bytes(self):
+        if self.device.type == "cuda":
+            return self.torch.cuda.max_memory_allocated(self.device)
+        return None
+
+    def predict_many(self, segments: np.ndarray) -> np.ndarray:
         torch = self.torch
-        tensor = torch.from_numpy(np.ascontiguousarray(segment.T[None])).to(self.device)
+        tensor = torch.from_numpy(np.ascontiguousarray(segments.transpose(0, 2, 1))).to(self.device)
         with torch.inference_mode():
             result = self.network(tensor)
         if result.device != self.device:
             raise RuntimeError("PyTorch returned audio on an unexpected device")
-        return result.reshape(2, -1).T.cpu().numpy()
+        return result.reshape(len(segments), 2, -1).transpose(1, 2).cpu().numpy()
