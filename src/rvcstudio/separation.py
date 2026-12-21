@@ -1,0 +1,106 @@
+"""Dispatch source separation to isolated runtimes."""
+
+import json
+import os
+import sys
+import tempfile
+from dataclasses import asdict
+from pathlib import Path
+
+from rvcstudio.control import Control, run_process
+from rvcstudio.gpu import python_for
+from rvcstudio.models import Model
+
+OOM_TERMS = (
+    "out of memory",
+    "outofmemory",
+    "failed to allocate",
+    "0x8007000e",
+    "bad allocation",
+    "bad_alloc",
+    "cudnn_status_alloc_failed",
+    "hiperroroutofmemory",
+)
+
+
+def runtime_call(backend: str, args: list[str], control: Control) -> dict:
+    result = {}
+
+    def on_line(line: str):
+        if line.startswith("STUDIO "):
+            event = json.loads(line[7:])
+            if "result" in event:
+                result.update(event["result"])
+            if "progress" in event:
+                control.report(event.get("stage", backend), event["progress"])
+
+    src = str(Path(__file__).resolve().parent.parent)
+    setting = f"RVCSTUDIO_{backend.upper().replace('-', '_')}_PACKAGES"
+    overlay = os.environ.get(setting)
+    paths = os.pathsep.join((src, overlay)) if overlay else src
+    env = {**os.environ, "PYTHONPATH": paths, "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+    run_process([python_for(backend), "-m", "rvcstudio.worker", backend, *args], control, on_line, env=env)
+    if not result:
+        raise RuntimeError(f"The {backend} worker returned no result")
+    return result
+
+
+def separate(
+    model: Model,
+    weights: Path,
+    source: Path,
+    vocals: Path,
+    instrumental: Path,
+    requested: str,
+    control: Control,
+    *,
+    fallback=True,
+) -> dict:
+    compatible = {
+        "mdx": ("directml", "cuda", "cpu"),
+        "bs-onnx": ("cpu",),
+        "bs-torch": ("rocm", "cuda", "cuda-legacy", "cpu"),
+    }[model.family]
+    choices = compatible if requested == "auto" else (requested,)
+    if requested != "auto" and requested != "cpu" and fallback:
+        choices += ("cpu",)
+    errors = []
+    with tempfile.TemporaryDirectory(prefix=".inference-", dir=vocals.parent) as sandbox:
+        pause_file = Path(sandbox) / "paused"
+        manifest = Path(sandbox) / "model.json"
+        manifest.write_text(json.dumps(asdict(model)), encoding="utf-8")
+        control.pause_file = pause_file
+        try:
+            for backend in choices:
+                if backend not in compatible:
+                    errors.append(f"{backend}: incompatible with {model.family}")
+                    continue
+                scales = (1, 2, 4) if model.family == "bs-torch" else (1,)
+                for scale in scales:
+                    control.report(f"separation · {backend}", None)
+                    try:
+                        result = runtime_call(
+                            backend,
+                            [
+                                str(manifest),
+                                str(weights),
+                                str(source),
+                                str(vocals),
+                                str(instrumental),
+                                str(scale),
+                                str(pause_file),
+                            ],
+                            control,
+                        )
+                        return {**result, "attempt_failures": errors}
+                    except (OSError, RuntimeError) as exc:
+                        errors.append(f"{backend} x{scale}: {str(exc)[-3500:]}")
+                        if not any(term in str(exc).lower() for term in OOM_TERMS):
+                            break
+        finally:
+            control.pause_file = None
+    raise RuntimeError("Separation failed\n" + "\n".join(errors))
+
+
+def runtime_info() -> dict:
+    return {"python": sys.version.split()[0], "platform": sys.platform}
