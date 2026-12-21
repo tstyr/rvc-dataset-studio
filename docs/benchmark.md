@@ -37,6 +37,12 @@ the entire folder was moved to a different Japanese/space path.
 - [NASA Apollo 11 source and licensing](https://commons.wikimedia.org/wiki/File:Neil_Armstrong_small_step.wav)
 - [NASA Apollo 13 source and licensing](https://commons.wikimedia.org/wiki/File:Apollo13-wehaveaproblem_edit_1.ogg)
 
+## GTX 1070
+
+Kim Vocal 2 on DirectML processed a 21 s synthetic fixture in 1.89 s and a 60 s fixture in
+3.90 s (median of three fresh projects each). See [the GTX 1070 record](gtx1070-validation.md)
+for the method, VRAM and the BS-RoFormer limits.
+
 ## Repeat the measurement
 
 Select a source, model and backend, then use **Diagnostics → benchmark**. This

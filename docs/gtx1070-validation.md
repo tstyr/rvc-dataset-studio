@@ -13,7 +13,9 @@ paths, GPU UUIDs and personal audio are intentionally not part of this record.
 | OS | Windows Server 2025 Standard, build 26100, reached over a remote desktop session |
 | CPU RAM | about 48 GiB total |
 | Python | uv-managed CPython 3.12.16, one isolated environment per backend |
-| Other GPU load | The desktop compositor and a screen recorder held about 1.1 GiB of VRAM throughout, so VRAM figures below are `nvidia-smi` deltas from that baseline |
+| Other GPU load | The desktop compositor and other desktop applications held about 1.1 GiB of VRAM throughout, so VRAM figures below are `nvidia-smi` deltas from that baseline |
+| Models | Kim Vocal 2, SHA-256 `ce74ef3b6a6024ce44211a07be9cf8bc6d87728cc852a68ab34eb8e58cde9c8b` (verified by the downloader). Random-weight checkpoint: generated locally, SHA-256 not part of any release |
+| Run settings | FP32 for both families, `--no-cpu-fallback` for every GPU run, `attempt_failures` empty for the explicit-backend runs |
 | FFmpeg | 9.1 essentials build, unpacked into a private folder; PATH not changed |
 
 ## Result summary
@@ -26,8 +28,9 @@ paths, GPU UUIDs and personal audio are intentionally not part of this record.
 | MDX, real model | PASS | Kim Vocal 2 on DirectML, 112 nodes on `DmlExecutionProvider`, GTX 1070 chosen, valid 44.1 kHz stereo stems |
 | BS-RoFormer Torch, real checkpoint | **BLOCKED** | The terms of the original viperx checkpoint are not confirmed (see below). No real checkpoint was downloaded or run |
 | BS-RoFormer Torch, architecture only | PASS (partial) | Random-weight network of the production architecture through the real `TorchRoFormer` and worker path on `cuda-legacy`, FP32. Proves kernels, attention, memory and dispatch, not separation quality |
-| Automatic selection | PASS | `--backend auto --no-cpu-fallback` chose DirectML for MDX and `cuda-legacy` for BS-Torch. Missing runtimes were skipped and recorded |
-| End to end | PASS (MDX, partial) | 60 s mixed fixture to 9 analysed clips, 6 exported as 40 kHz mono PCM with `metadata.json` and `quality.csv`. ZIP and the Japanese-named project path were exercised only in the architecture-test BS run (project creation and run) |
+| Automatic selection | PARTIAL | `--backend auto --no-cpu-fallback` chose DirectML for MDX and `cuda-legacy` for BS-Torch and skipped the missing runtimes, recording the reason. The order is still fixed (rocm, cuda, cuda-legacy), with no use of probe results or free VRAM. The CPU is no longer reachable with fallback disabled (unit tested) |
+| End to end | PARTIAL | 60 s mixed fixture to 9 analysed clips, 6 exported as 40 kHz mono PCM with `metadata.json` and `quality.csv`. The optional ZIP wrapper: NOT RUN. A project path containing Japanese text and a space was created and processed (architecture-test run only) |
+| Installed layout | PASS | Studio, `directml` and `cuda-legacy` environments reinstalled from this branch, `PYTHONPATH` empty: MDX on DirectML and the random-weight BS run both completed. The DirectML worker also completed with `rvcstudio` uninstalled from its own environment, using the Studio copy as the last-resort import path |
 | Desktop GUI on the GTX host | NOT RUN | Only the headless Qt tests ran |
 | RVC preprocessor on the export | NOT RUN | The RVC reader was not installed on this machine |
 | RTX, AMD regression on hardware | NOT RUN | No such hardware. Code paths are covered by unit tests only |
@@ -95,8 +98,11 @@ quality, and `torch.backends.cuda.sdp_kernel` emits a deprecation warning in Tor
    layout that directory is the Studio environment's `site-packages`, whose CPU
    `onnxruntime` hid the DirectML worker's `onnxruntime-directml`, so the run failed with
    `DmlExecutionProvider unavailable: ['AzureExecutionProvider', 'CPUExecutionProvider']`.
-   Source-tree runs (the RX 7600 validation) were unaffected. Workers now use the copy of
-   `rvcstudio` that setup installed into them when Studio itself is installed.
+   Source-tree runs (presumably the RX 7600 validation, which was not re-checked) do not
+   hit this because only `src` is on the path. When Studio is installed, the worker now
+   gets Studio's `site-packages` appended to `sys.path` instead, so the worker's own
+   packages win, while an external interpreter without `rvcstudio` (the documented
+   `RVCSTUDIO_ROCM_PYTHON` layout) still finds it. The ROCm path itself was not run here.
 2. **Automatic selection could reach the CPU with `--no-cpu-fallback`.** `auto` always
    appended `cpu` to the candidate list. It now drops it when fallback is disabled and
    reports a clear error when no GPU backend exists for the model family.
