@@ -68,6 +68,57 @@ def test_mdx_falls_back_when_gpu_worker_fails(monkeypatch, tmp_path):
     assert result["backend"] == "cpu"
 
 
+def test_auto_backend_never_uses_cpu_when_fallback_is_disabled(monkeypatch, tmp_path):
+    calls = []
+
+    def worker(backend, _args, _control):
+        calls.append(backend)
+        raise RuntimeError(f"{backend} unavailable")
+
+    monkeypatch.setattr("rvcstudio.separation.runtime_call", worker)
+    path = tmp_path / "data.wav"
+    with pytest.raises(RuntimeError, match="Separation failed"):
+        separate(FAST, path, path, path, path, "auto", Control(), fallback=False)
+    assert calls == ["directml", "cuda"]
+    calls.clear()
+    with pytest.raises(RuntimeError, match="Separation failed"):
+        separate(FAST, path, path, path, path, "auto", Control(), fallback=True)
+    assert calls == ["directml", "cuda", "cpu"]
+
+
+def test_worker_never_inherits_the_studio_site_packages(monkeypatch, tmp_path):
+    from pathlib import Path
+
+    import rvcstudio.separation as separation
+
+    seen = {}
+
+    def run_process(command, _control, _on_line, env=None):
+        seen["env"] = env
+
+    monkeypatch.setattr(separation, "run_process", run_process)
+    monkeypatch.setattr(separation, "python_for", lambda backend: backend)
+    monkeypatch.setattr(
+        separation, "__file__", str(tmp_path / "site-packages" / "rvcstudio" / "separation.py")
+    )
+    monkeypatch.setenv("PYTHONPATH", "stale")
+    with pytest.raises(RuntimeError, match="no result"):
+        separation.runtime_call("directml", [], Control())
+    assert "PYTHONPATH" not in seen["env"]
+    monkeypatch.setattr(separation, "__file__", str(tmp_path / "src" / "rvcstudio" / "separation.py"))
+    with pytest.raises(RuntimeError, match="no result"):
+        separation.runtime_call("directml", [], Control())
+    assert Path(seen["env"]["PYTHONPATH"]) == (tmp_path / "src").resolve()
+
+
+def test_auto_backend_requires_a_gpu_family_when_cpu_is_forbidden(tmp_path):
+    from rvcstudio.models import QUALITY_ONNX
+
+    path = tmp_path / "data.wav"
+    with pytest.raises(RuntimeError, match="CPU fallback is disabled"):
+        separate(QUALITY_ONNX, path, path, path, path, "auto", Control(), fallback=False)
+
+
 def test_bad_model_hash_keeps_previous_cache(monkeypatch, tmp_path):
     import io
 
