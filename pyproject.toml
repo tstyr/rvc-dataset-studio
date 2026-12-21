@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rvc-dataset-studio"
+version = "0.1.0a1"
+description = "Local dataset preparation for RVC v2"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = [
+    "numpy>=2,<3",
+    "scipy>=1.14,<2",
+    "soundfile>=0.13,<1",
+    "webrtcvad-wheels>=2.0.14,<3",
+]
+
+[project.optional-dependencies]
+gui = ["PySide6>=6.8,<7"]
+cpu = ["onnxruntime>=1.23,<2"]
+directml = ["onnxruntime-directml>=1.23,<2; sys_platform == 'win32'"]
+cuda = ["onnxruntime-gpu>=1.23,<2"]
+download = ["yt-dlp[default]>=2026.1.1"]
+dev = ["pytest>=8,<10", "ruff>=0.11,<1", "build>=1,<2"]
+
+[project.scripts]
+rvc-dataset = "rvcstudio.cli:main"
+
+[project.gui-scripts]
+rvc-dataset-studio = "rvcstudio.gui.main:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rvcstudio"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 108
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
