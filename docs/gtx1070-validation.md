@@ -159,11 +159,10 @@ quality, and `torch.backends.cuda.sdp_kernel` emits a deprecation warning in Tor
     [success](https://github.com/tstyr/rvc-dataset-studio/actions/runs/50856097701).
   * `feature/gtx1070-validation` (the same fix, the fixture generator and this record). CI:
     [success](https://github.com/tstyr/rvc-dataset-studio/actions/runs/50856098624).
-* Pull requests: **not created**. `gh` was not installed and was not added. Open them from
-  the compare pages for
-  [`fix/backend-selection`](https://github.com/tstyr/rvc-dataset-studio/compare/main...fix/backend-selection?expand=1)
-  and [`feature/gtx1070-validation`](https://github.com/tstyr/rvc-dataset-studio/compare/main...feature/gtx1070-validation?expand=1).
-  Merge the fix first. Nothing was merged.
+* Pull requests: [#4](https://github.com/tstyr/rvc-dataset-studio/pull/4)
+  (`fix/backend-selection`) and [#5](https://github.com/tstyr/rvc-dataset-studio/pull/5)
+  (`feature/gtx1070-validation`), both open, with CI passing when opened. They were created
+  in the browser because `gh` was not installed. Merge #4 first. Nothing was merged.
 * Rollback: delete the two branches, or revert the merge commits; no setting outside the
   repository was changed on the test machine.
 ## Reproduce
