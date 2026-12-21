@@ -1,0 +1,89 @@
+import numpy as np
+import pytest
+
+from rvcstudio.control import Control
+from rvcstudio.gpu import dxgi_adapters
+from rvcstudio.mdx import Spectrum
+from rvcstudio.models import FAST, QUALITY, ModelCache
+from rvcstudio.separation import separate
+from rvcstudio.worker import demix
+
+
+def test_overlap_add_is_identity_for_short_and_long_audio():
+    transform = Spectrum(128, 32)
+    rng = np.random.default_rng(20)
+
+    def predict(block):
+        return transform.synthesize(transform.analyze(block), len(block))
+
+    for size in (1, 72, 8000):
+        sample = rng.normal(0, 0.1, (size, 2)).astype("float32")
+        output = demix(sample, predict, 512, 64, 64, None, "test")
+        np.testing.assert_allclose(output, sample, atol=2e-7)
+
+
+def test_oom_retries_with_smaller_torch_segments(monkeypatch, tmp_path):
+    calls = []
+
+    def worker(backend, args, _control):
+        calls.append((backend, args[-2]))
+        if args[-2] == "1":
+            raise RuntimeError("HIP out of memory")
+        return {"backend": backend, "retry_scale": 2}
+
+    monkeypatch.setattr("rvcstudio.separation.runtime_call", worker)
+    path = tmp_path / "data.wav"
+    result = separate(QUALITY, path, path, path, path, "rocm", Control())
+    assert calls == [("rocm", "1"), ("rocm", "2")]
+    assert result["retry_scale"] == 2
+    assert len(result["attempt_failures"]) == 1
+
+
+def test_mdx_falls_back_when_gpu_worker_fails(monkeypatch, tmp_path):
+    calls = []
+
+    def worker(backend, _args, _control):
+        calls.append(backend)
+        if backend == "directml":
+            raise RuntimeError("DmlExecutionProvider unavailable")
+        return {"backend": backend}
+
+    monkeypatch.setattr("rvcstudio.separation.runtime_call", worker)
+    path = tmp_path / "data.wav"
+    result = separate(FAST, path, path, path, path, "directml", Control())
+    assert calls == ["directml", "cpu"]
+    assert result["backend"] == "cpu"
+
+
+def test_bad_model_hash_keeps_previous_cache(monkeypatch, tmp_path):
+    import io
+
+    class FakeResponse(io.BytesIO):
+        headers = {"Content-Length": "3"}
+
+    monkeypatch.setattr("rvcstudio.models.urlopen", lambda *_args, **_kwargs: FakeResponse(b"bad"))
+    cache = ModelCache(tmp_path)
+    path = cache.files(FAST)[0]
+    path.parent.mkdir()
+    path.write_bytes(b"previous")
+    with pytest.raises(ValueError, match="checksum"):
+        cache.ensure(FAST, Control())
+    assert path.read_bytes() == b"previous"
+    assert list(path.parent.iterdir()) == [path]
+
+
+def test_adapter_contract():
+    for adapter in dxgi_adapters():
+        assert set(adapter) == {"index", "name", "vram", "vendor", "device"}
+        assert adapter["vram"] >= 0
+
+
+def test_pause_and_cancel_signal():
+    from rvcstudio.control import Cancelled
+
+    control = Control()
+    control.pause()
+    assert not control.running.is_set()
+    control.cancel()
+    with pytest.raises(Cancelled):
+        control.checkpoint()

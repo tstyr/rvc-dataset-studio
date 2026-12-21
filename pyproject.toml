@@ -18,11 +18,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-gui = ["PySide6>=6.8,<7"]
+gui = ["PySide6-Addons>=6.8,<7"]
 cpu = ["onnxruntime>=1.23,<2"]
 directml = ["onnxruntime-directml>=1.23,<2; sys_platform == 'win32'"]
 cuda = ["onnxruntime-gpu>=1.23,<2"]
 download = ["yt-dlp[default]>=2026.1.1"]
+speaker = ["sherpa-onnx>=1.12,<2"]
 dev = ["pytest>=8,<10", "ruff>=0.11,<1", "build>=1,<2"]
 
 [project.scripts]
