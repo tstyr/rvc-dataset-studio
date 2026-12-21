@@ -23,15 +23,25 @@ OOM_TERMS = (
 )
 
 
-def worker_source_path() -> str | None:
-    """Source tree for isolated workers, or None when Studio itself is an installed package.
+_INSTALLED_WORKER = (
+    "import runpy, sys; sys.path.append(sys.argv.pop(1)); "
+    "runpy.run_module('rvcstudio.worker', run_name='__main__', alter_sys=True)"
+)
 
-    Putting the Studio environment's site-packages on a worker's PYTHONPATH would shadow
-    the worker's own onnxruntime-directml / torch with the Studio's CPU builds, so installed
-    layouts rely on the rvcstudio copy that setup installed into each worker environment.
+
+def worker_command(python: str, backend: str, args: list[str]) -> tuple[list[str], str | None]:
+    """Return the worker command and the PYTHONPATH entry it needs.
+
+    From a source tree, the directory holding only ``rvcstudio`` goes first on PYTHONPATH.
+    When Studio is installed, that directory is the Studio environment's site-packages. Putting
+    it first would shadow the worker's own onnxruntime-directml or torch with Studio's CPU
+    builds, so it is appended to ``sys.path`` instead. The worker's own packages win and Studio's
+    copy of ``rvcstudio`` remains available to interpreters that do not have it installed.
     """
     package_parent = Path(__file__).resolve().parent.parent
-    return None if package_parent.name.lower() == "site-packages" else str(package_parent)
+    if package_parent.name.lower() == "site-packages":
+        return [python, "-c", _INSTALLED_WORKER, str(package_parent), backend, *args], None
+    return [python, "-m", "rvcstudio.worker", backend, *args], str(package_parent)
 
 
 def runtime_call(backend: str, args: list[str], control: Control) -> dict:
@@ -48,12 +58,13 @@ def runtime_call(backend: str, args: list[str], control: Control) -> dict:
     setting = f"RVCSTUDIO_{backend.upper().replace('-', '_')}_PACKAGES"
     overlay = os.environ.get(setting)
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1"}
-    paths = [item for item in (worker_source_path(), overlay) if item]
+    command, source = worker_command(python_for(backend), backend, args)
+    paths = [item for item in (source, overlay) if item]
     if paths:
         env["PYTHONPATH"] = os.pathsep.join(paths)
     else:
         env.pop("PYTHONPATH", None)
-    run_process([python_for(backend), "-m", "rvcstudio.worker", backend, *args], control, on_line, env=env)
+    run_process(command, control, on_line, env=env)
     if not result:
         raise RuntimeError(f"The {backend} worker returned no result")
     return result

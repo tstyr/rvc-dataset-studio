@@ -1,3 +1,4 @@
+import os
 import sys
 
 import numpy as np
@@ -86,29 +87,47 @@ def test_auto_backend_never_uses_cpu_when_fallback_is_disabled(monkeypatch, tmp_
     assert calls == ["directml", "cuda", "cpu"]
 
 
-def test_worker_never_inherits_the_studio_site_packages(monkeypatch, tmp_path):
+def test_installed_worker_keeps_its_own_packages_first(monkeypatch, tmp_path):
     from pathlib import Path
 
     import rvcstudio.separation as separation
 
-    seen = {}
-
-    def run_process(command, _control, _on_line, env=None):
-        seen["env"] = env
-
-    monkeypatch.setattr(separation, "run_process", run_process)
-    monkeypatch.setattr(separation, "python_for", lambda backend: backend)
     monkeypatch.setattr(
-        separation, "__file__", str(tmp_path / "site-packages" / "rvcstudio" / "separation.py")
+        separation, "__file__", str(tmp_path / "studio" / "site-packages" / "rvcstudio" / "separation.py")
     )
-    monkeypatch.setenv("PYTHONPATH", "stale")
-    with pytest.raises(RuntimeError, match="no result"):
-        separation.runtime_call("directml", [], Control())
-    assert "PYTHONPATH" not in seen["env"]
+    command, source = separation.worker_command("python", "directml", ["a", "b"])
+    assert source is None
+    assert command[:2] == ["python", "-c"] and command[3:] == [
+        str((tmp_path / "studio" / "site-packages").resolve()),
+        "directml",
+        "a",
+        "b",
+    ]
     monkeypatch.setattr(separation, "__file__", str(tmp_path / "src" / "rvcstudio" / "separation.py"))
-    with pytest.raises(RuntimeError, match="no result"):
-        separation.runtime_call("directml", [], Control())
-    assert Path(seen["env"]["PYTHONPATH"]) == (tmp_path / "src").resolve()
+    command, source = separation.worker_command("python", "directml", ["a"])
+    assert command == ["python", "-m", "rvcstudio.worker", "directml", "a"]
+    assert Path(source) == (tmp_path / "src").resolve()
+
+
+def test_installed_bootstrap_finds_rvcstudio_only_as_a_last_resort(tmp_path):
+    import subprocess
+
+    from rvcstudio.separation import _INSTALLED_WORKER
+
+    studio = tmp_path / "studio-site-packages"
+    (studio / "rvcstudio").mkdir(parents=True)
+    (studio / "rvcstudio" / "__init__.py").write_text("")
+    (studio / "rvcstudio" / "worker.py").write_text(
+        "import sys\nif __name__ == '__main__':\n    print('ARGS', sys.argv[1:], 'LAST', sys.path[-1])\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-S", "-c", _INSTALLED_WORKER, str(studio), "directml", "x"],
+        capture_output=True,
+        text=True,
+        check=True,
+        env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"},
+    )
+    assert f"ARGS ['directml', 'x'] LAST {studio}" in result.stdout
 
 
 def test_auto_backend_requires_a_gpu_family_when_cpu_is_forbidden(tmp_path):
