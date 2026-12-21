@@ -116,6 +116,22 @@ quality, and `torch.backends.cuda.sdp_kernel` emits a deprecation warning in Tor
 * The `models register` manifest must be UTF-8 without a BOM, so Windows PowerShell
   `Set-Content -Encoding utf8` output is rejected.
 
+## Publication record
+
+* Start commit: `9bc0abd` (`main`). Validated code: `c8f990c`.
+* Branches pushed to `tstyr/rvc-dataset-studio`:
+  * `fix/backend-selection` (two commits, independent of the documentation). CI
+    (Windows and Linux: Ruff, format, pytest, build):
+    [success](https://github.com/tstyr/rvc-dataset-studio/actions/runs/50856097701).
+  * `feature/gtx1070-validation` (the same fix, the fixture generator and this record). CI:
+    [success](https://github.com/tstyr/rvc-dataset-studio/actions/runs/50856098624).
+* Pull requests: **not created**. `gh` was not installed and was not added. Open them from
+  the compare pages for
+  [`fix/backend-selection`](https://github.com/tstyr/rvc-dataset-studio/compare/main...fix/backend-selection?expand=1)
+  and [`feature/gtx1070-validation`](https://github.com/tstyr/rvc-dataset-studio/compare/main...feature/gtx1070-validation?expand=1).
+  Merge the fix first. Nothing was merged.
+* Rollback: delete the two branches, or revert the merge commits; no setting outside the
+  repository was changed on the test machine.
 ## Reproduce
 
 ```powershell

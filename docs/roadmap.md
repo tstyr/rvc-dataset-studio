@@ -24,4 +24,7 @@
 - Investigate streaming input for very long recordings and independent quality
   validation of the experimental quantized BS-RoFormer ONNX graph.
 
+Open items from the GTX 1070 run (pull requests not yet opened, GUI and RVC preprocessor checks, free-VRAM aware automatic
+selection) are listed in [the GTX 1070 record](gtx1070-validation.md).
+
 See [compatibility](compatibility.md) and [benchmark evidence](benchmark.md).
