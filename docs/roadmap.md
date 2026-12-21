@@ -8,7 +8,7 @@
 | 3 | Implemented and tested | Eleven desktop pages, two themes, Japanese and English controls, Qt playback and plots |
 | 4 | Implemented | Speaker embedding, reference similarity and optional pyannote overlap, duplicates, pitch and model audition. Accuracy on representative multilingual and singing data is pending. |
 | 5 | Runtime setup implemented | RTX and GTX 1070 hardware validation is pending. [Test procedure](compatibility.md) |
-| 6 | Alpha distribution | Windows setup and portable builder. Validate brand-new workstation setup and broader driver combinations. |
+| 6 | Alpha distribution | Windows setup and portable builder. Fresh portable CPython and dependencies were installed and the app opened after moving the folder to a Japanese/space path. Validate brand-new workstation setup and broader driver combinations. |
 
 ## Follow-up validation
 

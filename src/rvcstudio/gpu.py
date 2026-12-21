@@ -7,6 +7,8 @@ import sys
 import uuid
 from pathlib import Path
 
+from rvcstudio.control import python_console
+
 BACKENDS = ("rocm", "directml", "cuda", "cuda-legacy", "cpu")
 
 
@@ -17,16 +19,17 @@ def python_for(backend: str) -> str:
     configured = os.environ.get(setting)
     if configured:
         return str(Path(configured).resolve(strict=True))
-    root = Path(sys.executable).parent.parent
-    for parent in (root, root.parent):
-        for folder in (
-            parent / "runtimes" / backend / "Scripts" / "python.exe",
-            parent / f".venv-{backend}" / "Scripts" / "python.exe",
-        ):
-            if folder.is_file():
-                return str(folder)
+    root = Path(python_console()).parent.parent
+    for path in (
+        root.parent / backend / "Scripts" / "python.exe",
+        root / "runtimes" / backend / "Scripts" / "python.exe",
+        root.parent / "runtimes" / backend / "Scripts" / "python.exe",
+        root.parent / f".venv-{backend}" / "Scripts" / "python.exe",
+    ):
+        if path.is_file():
+            return str(path)
     if backend == "cpu":
-        return sys.executable
+        return python_console()
     raise RuntimeError(f"Configure the isolated {backend} interpreter via {setting}")
 
 

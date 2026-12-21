@@ -23,8 +23,9 @@ with warm-up, other workloads and available memory.
 Other checks on this host included two real NASA speech recordings acquired
 with one batch of yt-dlp URLs, one duplicated URL in that batch, a Japanese/space
 project path, playback decoding of 4,096 vocal samples via Qt Multimedia,
-speaker reference similarity, a pyannote overlap candidate, four mono 40 kHz
-exports of 3.24–7.14 seconds and
+speaker reference similarity, a pyannote overlap candidate, a DirectML pause
+and cancellation after the first inference chunk, four mono 40 kHz exports
+of 3.24–7.14 seconds and
 a successful four-file `rvc-rocm-windows` preprocessing run.
 
 - [NASA Apollo 11 source and licensing](https://commons.wikimedia.org/wiki/File:Neil_Armstrong_small_step.wav)

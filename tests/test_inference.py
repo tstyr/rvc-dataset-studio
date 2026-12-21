@@ -1,8 +1,10 @@
+import sys
+
 import numpy as np
 import pytest
 
 from rvcstudio.control import Control
-from rvcstudio.gpu import dxgi_adapters
+from rvcstudio.gpu import dxgi_adapters, python_for
 from rvcstudio.mdx import Spectrum
 from rvcstudio.models import FAST, QUALITY, ModelCache
 from rvcstudio.separation import separate
@@ -20,6 +22,17 @@ def test_overlap_add_is_identity_for_short_and_long_audio():
         sample = rng.normal(0, 0.1, (size, 2)).astype("float32")
         output = demix(sample, predict, 512, 64, 64, None, "test")
         np.testing.assert_allclose(output, sample, atol=2e-7)
+        batched = demix(
+            sample,
+            lambda blocks: np.stack([predict(block) for block in blocks]),
+            512,
+            64,
+            64,
+            None,
+            "test",
+            batch_size=2,
+        )
+        np.testing.assert_allclose(batched, sample, atol=2e-7)
 
 
 def test_oom_retries_with_smaller_torch_segments(monkeypatch, tmp_path):
@@ -87,3 +100,15 @@ def test_pause_and_cancel_signal():
     control.cancel()
     with pytest.raises(Cancelled):
         control.checkpoint()
+
+
+def test_windows_setup_finds_sibling_worker_and_console_python(monkeypatch, tmp_path):
+    studio = tmp_path / "runtimes" / "studio" / "Scripts" / "pythonw.exe"
+    directml = tmp_path / "runtimes" / "directml" / "Scripts" / "python.exe"
+    directml.parent.mkdir(parents=True)
+    directml.touch()
+    monkeypatch.setattr(sys, "executable", str(studio))
+    monkeypatch.delenv("RVCSTUDIO_DIRECTML_PYTHON", raising=False)
+    monkeypatch.delenv("RVCSTUDIO_CPU_PYTHON", raising=False)
+    assert python_for("directml") == str(directml)
+    assert python_for("cpu") == str(studio.with_name("python.exe"))

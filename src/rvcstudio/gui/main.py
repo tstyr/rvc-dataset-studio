@@ -208,9 +208,15 @@ class Studio(QMainWindow):
             )
             if separation:
                 result = separation["backend"]
+                peak = separation.get("peak_allocated_bytes")
+                memory = f"{separation['vram'] / 1024**3:.2f} GiB"
+                if peak is not None:
+                    memory = (
+                        self.t("Peak allocated", "ピーク割り当て") + f" {peak / 1024**3:.2f} / {memory}"
+                    )
                 backends.append(
                     f"{separation['name']} · {separation['provider']} · "
-                    f"{separation['vram'] / 1024**3:.2f} GiB · "
+                    f"{memory} · "
                     f"RTF {separation['realtime_factor']:.3f}"
                 )
             for column, text in enumerate((source["name"], result)):

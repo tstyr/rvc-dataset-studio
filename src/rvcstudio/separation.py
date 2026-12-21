@@ -101,7 +101,11 @@ def separate(
                         return {**result, "attempt_failures": errors}
                     except (OSError, RuntimeError) as exc:
                         errors.append(f"{backend} x{scale}: {str(exc)[-3500:]}")
-                        if not any(term in str(exc).lower() for term in OOM_TERMS):
+                        failure = str(exc).lower()
+                        retry = any(term in failure for term in OOM_TERMS) or (
+                            backend == "rocm" and "no kernel image is available" in failure
+                        )
+                        if not retry:
                             break
         finally:
             control.pause_file = None

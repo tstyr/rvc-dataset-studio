@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from rvcstudio.analysis import SliceSettings, voice_mask
-from rvcstudio.control import Cancelled, Control, run_process
+from rvcstudio.control import Cancelled, Control, python_console, run_process
 from rvcstudio.export import RATES, export
 from rvcstudio.gpu import BACKENDS, dxgi_adapters
 from rvcstudio.media import read_audio, tool
@@ -26,7 +26,7 @@ def diagnose(kind: str, control: Control, path: Path | None = None):
     if kind == "ffmpeg":
         return run_process([tool("ffmpeg"), "-version"], control)
     if kind == "yt-dlp":
-        return run_process([sys.executable, "-m", "yt_dlp", "--version"], control)
+        return run_process([python_console(), "-m", "yt_dlp", "--version"], control)
     if kind == "vad" and path:
         flags = voice_mask(*read_audio(path), control)
         return {"frames": len(flags), "speech_frames": int(flags.sum()), "frame_ms": 30}
