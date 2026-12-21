@@ -17,8 +17,9 @@
   speakers and singing.
 - Verify NVIDIA runtime installation and real inference on RTX and GTX 1070.
   Verify the ROCm wheel setup on another clean Windows 11 host.
-- Exercise physical VRAM exhaustion on additional devices. Current CI covers
-  retry and fallback control flow with simulated failures.
+- Exercise physical VRAM exhaustion on additional devices. The RX 7600
+  recovered a real ROCm allocation failure by reducing the inference segment.
+  CI covers the retry and fallback control flow with simulated failures.
 - Investigate streaming input for very long recordings and independent quality
   validation of the experimental quantized BS-RoFormer ONNX graph.
 
