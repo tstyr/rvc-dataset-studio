@@ -89,7 +89,7 @@ def export(
             "studio_settings": {
                 key: value
                 for key, value in state.get("clip_settings", {}).items()
-                if key not in {"speaker_model", "speaker_reference"}
+                if key not in {"speaker_model", "speaker_reference", "speaker_segmentation"}
             },
             "clips": results,
         }

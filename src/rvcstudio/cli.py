@@ -74,6 +74,7 @@ def parser():
         job.add_argument("--normalize-db", type=float)
         job.add_argument("--speaker-model", type=Path)
         job.add_argument("--speaker-reference", type=Path)
+        job.add_argument("--speaker-segmentation", type=Path)
         job.add_argument("--speaker-threshold", type=float, default=0.60)
 
     review = actions.add_parser("decide")
@@ -175,6 +176,9 @@ def _dispatch(args, control: Control):
             speaker_model=str(args.speaker_model.resolve()) if args.speaker_model else None,
             speaker_reference=str(args.speaker_reference.resolve()) if args.speaker_reference else None,
             speaker_threshold=args.speaker_threshold,
+            speaker_segmentation=str(args.speaker_segmentation.resolve())
+            if args.speaker_segmentation
+            else None,
         )
         until = args.until or "speakers"
     state = process(project, options, control, cache=cache, until=until)

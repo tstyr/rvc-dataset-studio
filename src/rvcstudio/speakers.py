@@ -38,8 +38,10 @@ def review_speakers(
     reference: Path | None,
     control: Control,
     threshold: float = 0.60,
+    segmentation: Path | None = None,
 ):
     encoder = SpeakerEncoder(model)
+    diarizer = create_diarizer(model, segmentation) if segmentation else None
     target = None
     if reference:
         target = encoder.embed(*read_audio(reference))
@@ -90,3 +92,55 @@ def review_speakers(
                 clip["status"] = "exclude"
             elif any(reason.startswith("speaker_") for reason in reasons):
                 clip["status"] = "review"
+        clip["metrics"]["speaker_overlap_ratio_est"] = None
+        if diarizer and len(audio) >= rate:
+            samples = resample(audio, rate, diarizer.sample_rate)
+            timeline = diarizer.process(samples).sort_by_start_time()
+            duration = len(audio) / rate
+            overlap = overlap_seconds([(item.start, item.end, item.speaker) for item in timeline], duration)
+            clip["metrics"]["speaker_overlap_ratio_est"] = round(overlap / duration, 4)
+            if overlap >= 0.15:
+                reasons.append("speaker_overlap")
+                if clip["status"] != "exclude":
+                    clip["status"] = "review"
+
+
+def create_diarizer(embedding: Path, segmentation: Path):
+    import sherpa_onnx as sherpa
+
+    config = sherpa.OfflineSpeakerDiarizationConfig(
+        segmentation=sherpa.OfflineSpeakerSegmentationModelConfig(
+            pyannote=sherpa.OfflineSpeakerSegmentationPyannoteModelConfig(
+                model=str(segmentation),
+                window_shift_ratio=0.2,
+            ),
+            num_threads=2,
+        ),
+        embedding=sherpa.SpeakerEmbeddingExtractorConfig(model=str(embedding), num_threads=2),
+        clustering=sherpa.FastClusteringConfig(num_clusters=-1, threshold=0.5),
+        min_duration_on=0.2,
+        min_duration_off=0.3,
+    )
+    if not config.validate():
+        raise ValueError("Invalid speaker diarization model configuration")
+    return sherpa.OfflineSpeakerDiarization(config)
+
+
+def overlap_seconds(timeline, duration: float) -> float:
+    events = []
+    for start, end, speaker in timeline:
+        start, end = max(0.0, start), min(duration, end)
+        if end > start:
+            events.extend(((start, speaker, 1), (end, speaker, -1)))
+    active = {}
+    previous = total = 0.0
+    for time, speaker, delta in sorted(events):
+        if len(active) > 1:
+            total += time - previous
+        count = active.get(speaker, 0) + delta
+        if count:
+            active[speaker] = count
+        else:
+            active.pop(speaker, None)
+        previous = time
+    return total

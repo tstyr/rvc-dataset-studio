@@ -42,6 +42,7 @@ class Settings:
     speaker_model: str | None = None
     speaker_reference: str | None = None
     speaker_threshold: float = 0.60
+    speaker_segmentation: str | None = None
 
     def __post_init__(self):
         from rvcstudio.gpu import BACKENDS
@@ -52,8 +53,8 @@ class Settings:
             raise ValueError("Normalization target must be between -35 and -12 dBFS")
         if not 0.35 <= self.speaker_threshold <= 0.90:
             raise ValueError("Invalid speaker similarity threshold")
-        if self.speaker_reference and not self.speaker_model:
-            raise ValueError("Select a speaker embedding model to use a reference")
+        if (self.speaker_reference or self.speaker_segmentation) and not self.speaker_model:
+            raise ValueError("Select a speaker embedding model for reference matching or diarization")
 
 
 def settings_from(data: dict) -> Settings:
@@ -126,6 +127,7 @@ def process(project: Project, options: Settings, control: Control, *, cache=None
                         reference,
                         control,
                         options.speaker_threshold,
+                        Path(options.speaker_segmentation) if options.speaker_segmentation else None,
                     )
                 state["clips"] = collected
                 state["clip_settings"] = asdict(options)

@@ -6,7 +6,7 @@ through their public interfaces. The following projects informed design choices.
 | Project | Observations | License decision |
 |---|---|---|
 | [tstyr/rvc-rocm-windows](https://github.com/tstyr/rvc-rocm-windows) | Applio fork with an isolated CPython 3.12 and TheRock nightly for gfx1102. Preprocessing accepts a WAV directory, `Skip` cutting and `none` normalization. | MIT. Integrate through the WAV directory and settings. |
-| [tstyr/rvc-realtime](https://github.com/tstyr/rvc-realtime) | VCClient fork evaluates DirectML and native Windows inference on the RX 7600. Its streaming settings are distinct from offline separation. | GitHub reports NOASSERTION. See the upstream LICENSE and component notices. |
+| [tstyr/rvc-realtime](https://github.com/tstyr/rvc-realtime) | VCClient fork evaluates DirectML and native Windows inference on the RX 7600. Its streaming settings are distinct from offline separation. | Root LICENSE starts with MIT terms and the w-okada notice. GitHub reports NOASSERTION. Inspect component notices before reusing code. |
 | [IAHispano/Applio](https://github.com/IAHispano/Applio) | Gradio UI and RVC slicing, filtering, feature extraction and training. Input audio is separate from experiment intermediates. | MIT source. Check upstream terms for use of the official distribution. |
 | [a-cifrodelli/vox-refine](https://github.com/a-cifrodelli/vox-refine) | FastAPI/WebSocket interface around audio-separator, Silero VAD, slicing and loudness processing. Splits CUDA and DirectML requirements. | MIT. Referenced architecture only. |
 | [MrMcEpic/voice-dataset-prep](https://github.com/MrMcEpic/voice-dataset-prep) | CLI stages for acquisition, extraction, isolation, diarization and dataset preparation, driven by config and uv. | No repository license found. No code reused. |
@@ -24,8 +24,10 @@ rule. Windows CIM AdapterRAM is 32-bit and can underreport an 8 GiB adapter.
 The [TheRock documentation](https://github.com/ROCm/TheRock/blob/main/RELEASES.md)
 lists `device-gfx1102` for the RX 7600. The RVC fork pins PyTorch
 `2.15.0+rocm10.3.0a20261124` and HIP `7.18.26470`. A read-only import in one
-existing installation failed inside `rocm_sdk.find_libraries`. Reuse is conditional
-on a successful process-level smoke test. Existing installations are read-only.
+existing installation failed inside `rocm_sdk.find_libraries`. Another local
+installation passed the GPU FFT smoke test and ran Studio's BS-RoFormer FP32
+worker with an isolated dependency overlay on this RX 7600. Existing installations
+were used read-only.
 
 GTX 1070 is Pascal, compute capability 6.1. Use a separate FP32 worker and
 verify its compiled architectures and actual inference. PyTorch's

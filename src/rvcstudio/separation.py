@@ -75,7 +75,13 @@ def separate(
                 if backend not in compatible:
                     errors.append(f"{backend}: incompatible with {model.family}")
                     continue
-                scales = (1, 2, 4) if model.family == "bs-torch" else (1,)
+                scales = (
+                    (1, 2, 4)
+                    if model.family == "bs-torch"
+                    else (1, 2)
+                    if model.family == "mdx" and backend != "cpu"
+                    else (1,)
+                )
                 for scale in scales:
                     control.report(f"separation · {backend}", None)
                     try:
